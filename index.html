@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Jambi Hotspot Explorer 2024 — WebGIS pemantauan dan analisis titik panas (hotspot) Provinsi Jambi tahun 2024 berbasis data NASA FIRMS VIIRS 375 m." />
+  <title>Jambi Hotspot Explorer 2024 — WebGIS</title>
+
+  <!-- Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet & Plugins CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay" aria-live="polite">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div class="loading-title">Memuat Jambi Hotspot Explorer 2024</div>
+      <div class="loading-sub" id="loading-msg">Menyiapkan 5.146 titik panas dan batas 11 kab/kota…</div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ── Top Navbar ── -->
+  <header id="navbar" role="banner">
+    <div class="nav-left">
+      <button class="icon-btn" id="btn-toggle-panel" title="Tampilkan/sembunyikan sidebar" aria-label="Toggle sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1>Jambi Hotspot Explorer <span class="badge-year">2024</span></h1>
+          <span class="subtitle">WebGIS Pemantauan Hotspot · NASA FIRMS VIIRS 375 m</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="nav-center" aria-label="Tampilan utama">
+      <button class="nav-pill active" data-view="map" id="nav-map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+        <span>Peta Interaktif</span>
+      </button>
+      <button class="nav-pill" data-view="stats" id="nav-stats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Dashboard Statistik</span>
+      </button>
+      <button class="nav-pill" id="nav-info" onclick="openMeta()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Informasi Ilmiah</span>
+      </button>
+    </nav>
+
+    <div class="nav-right">
+      <div class="nav-kpi" title="Jumlah titik panas sesuai filter aktif">
+        <span class="kpi-dot"></span>
+        <span id="nav-count">5.146</span>
+        <span class="kpi-lbl">Hotspot</span>
+      </div>
+
+      <div class="dropdown" id="export-dropdown">
+        <button class="btn-nav-export" id="btn-export-menu" title="Ekspor data dan peta" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Ekspor</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="dropdown-menu" id="export-menu" role="menu">
+          <button class="dd-item" onclick="exportCSV()" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>Ekspor CSV (.csv)</span>
+          </button>
+          <button class="dd-item" onclick="exportExcel()" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            <span>Ekspor Excel (.xlsx)</span>
+          </button>
+          <button class="dd-item" onclick="exportGeoJSON()" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <span>Ekspor GeoJSON (.geojson)</span>
+          </button>
+          <div class="dd-divider"></div>
+          <button class="dd-item" onclick="exportMapPNG()" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>Ekspor Peta PNG (.png)</span>
+          </button>
+          <button class="dd-item" onclick="exportPDFReport()" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Laporan PDF (.pdf)</span>
+          </button>
+        </div>
+      </div>
+
+      <button class="icon-btn" id="btn-theme" title="Ganti tema Light/Dark" aria-label="Ganti tema">
+        <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg id="theme-icon-moon" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+
+      <button class="icon-btn" onclick="resetView()" title="Kembali ke tampilan awal Provinsi Jambi" aria-label="Reset tampilan peta">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Main Workspace ── -->
+  <div id="workspace">
+    <!-- Backdrop for mobile sidebar -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="togglePanel(false)"></div>
+
+    <!-- ── Left Sidebar ── -->
+    <aside id="left-panel" aria-label="Panel Kontrol WebGIS">
+      <div class="panel-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="layers" role="tab" aria-selected="true">Layer</button>
+        <button class="tab-btn" data-tab="filter" role="tab" aria-selected="false">Filter</button>
+        <button class="tab-btn" data-tab="rekap" role="tab" aria-selected="false">Ringkasan</button>
+        <button class="tab-btn" data-tab="feature" role="tab" aria-selected="false">Detail</button>
+      </div>
+
+      <!-- Tab: Layer -->
+      <div class="tab-pane active" id="tab-layers">
+        <div class="sect">Mode Visualisasi Hotspot</div>
+        <div class="viz-toggle" role="group" aria-label="Mode visualisasi titik panas">
+          <button class="viz-btn active" data-viz="cluster" onclick="setFireViz('cluster')">Cluster</button>
+          <button class="viz-btn" data-viz="points" onclick="setFireViz('points')">Titik</button>
+          <button class="viz-btn" data-viz="heat" onclick="setFireViz('heat')">Heatmap</button>
+        </div>
+
+        <div class="sect">Layer Peta</div>
+        <label class="layer-row">
+          <input type="checkbox" id="chk-fires" checked />
+          <span class="layer-icon text-orange">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+          </span>
+          <span class="layer-name">Titik Panas 2024</span>
+          <span class="layer-badge" id="fire-count">0</span>
+        </label>
+
+        <label class="layer-row">
+          <input type="checkbox" id="chk-heat" />
+          <span class="layer-icon text-red">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+          </span>
+          <span class="layer-name">Overlay Heatmap</span>
+        </label>
+
+        <label class="layer-row">
+          <input type="checkbox" id="chk-choropleth" />
+          <span class="layer-icon text-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          </span>
+          <span class="layer-name">Choropleth Kab/Kota</span>
+        </label>
+
+        <div id="choro-mode-wrap" class="sub-ctrl" style="display:none">
+          <label for="choro-metric">Metrik Choropleth:</label>
+          <select id="choro-metric" class="fsel-sm">
+            <option value="count">Jumlah Hotspot</option>
+            <option value="density">Kepadatan per 100 km²</option>
+          </select>
+        </div>
+
+        <label class="layer-row">
+          <input type="checkbox" id="chk-batas" checked />
+          <span class="layer-icon text-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/></svg>
+          </span>
+          <span class="layer-name">Batas Kab/Kota</span>
+          <span class="layer-badge">11</span>
+        </label>
+
+        <label class="layer-row">
+          <input type="checkbox" id="chk-labels" checked />
+          <span class="layer-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          </span>
+          <span class="layer-name">Label Kab/Kota</span>
+        </label>
+
+        <label class="layer-row">
+          <input type="checkbox" id="chk-buffers" checked />
+          <span class="layer-icon text-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" stroke-dasharray="4 2"/></svg>
+          </span>
+          <span class="layer-name">Zona Buffer</span>
+        </label>
+
+        <div class="opacity-card">
+          <div class="opacity-row">
+            <label for="opacity-sl">Opasitas Titik</label>
+            <input type="range" id="opacity-sl" min="10" max="100" value="80" />
+            <span id="opacity-val">80%</span>
+          </div>
+          <div class="opacity-row">
+            <label for="batas-opacity-sl">Opasitas Batas</label>
+            <input type="range" id="batas-opacity-sl" min="0" max="100" value="65" />
+            <span id="batas-opacity-val">65%</span>
+          </div>
+        </div>
+
+        <div class="sect">Peta Dasar (Basemap)</div>
+        <div class="bm-grid">
+          <button class="bm-card active" data-bm="osm" type="button">
+            <div class="bm-thumb bm-osm">OSM</div><span>Street</span>
+          </button>
+          <button class="bm-card" data-bm="light" type="button">
+            <div class="bm-thumb bm-light">LT</div><span>Terang</span>
+          </button>
+          <button class="bm-card" data-bm="dark" type="button">
+            <div class="bm-thumb bm-dark">DK</div><span>Dark</span>
+          </button>
+          <button class="bm-card" data-bm="sat" type="button">
+            <div class="bm-thumb bm-sat">SAT</div><span>Satelit</span>
+          </button>
+          <button class="bm-card" data-bm="topo" type="button">
+            <div class="bm-thumb bm-topo">TOPO</div><span>Topo</span>
+          </button>
+        </div>
+
+        <div class="sect">Sumber Data Historis</div>
+        <div class="src-note">
+          Data historis <b>1 Jan – 31 Des 2024</b> (bukan pemantauan real-time). Sumber titik panas: <a href="https://earthdata.nasa.gov/firms" target="_blank" rel="noopener">NASA FIRMS VIIRS 375 m</a> (S-NPP &amp; NOAA-20). Batas wilayah: <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">geoBoundaries gbOpen</a> (CC BY 3.0 IGO).
+        </div>
+      </div>
+
+      <!-- Tab: Filter -->
+      <div class="tab-pane" id="tab-filter">
+        <div class="fgroup">
+          <label>Tingkat Keyakinan (Confidence)</label>
+          <div class="check-list">
+            <label class="chk-item"><input type="checkbox" class="conf-chk" value="Tinggi" checked /><span class="sdot" style="background:#dc2626"></span> Tinggi <span class="chk-cnt" id="cnt-Tinggi">0</span></label>
+            <label class="chk-item"><input type="checkbox" class="conf-chk" value="Nominal" checked /><span class="sdot" style="background:#f97316"></span> Nominal <span class="chk-cnt" id="cnt-Nominal">0</span></label>
+            <label class="chk-item"><input type="checkbox" class="conf-chk" value="Rendah" checked /><span class="sdot" style="background:#eab308"></span> Rendah <span class="chk-cnt" id="cnt-Rendah">0</span></label>
+          </div>
+        </div>
+
+        <div class="fgroup">
+          <label for="month-sel">Bulan Pengamatan (UTC)</label>
+          <select class="fsel" id="month-sel">
+            <option value="">Semua bulan (Jan–Des 2024)</option>
+            <option value="01">Januari 2024</option>
+            <option value="02">Februari 2024</option>
+            <option value="03">Maret 2024</option>
+            <option value="04">April 2024</option>
+            <option value="05">Mei 2024</option>
+            <option value="06">Juni 2024</option>
+            <option value="07">Juli 2024</option>
+            <option value="08">Agustus 2024</option>
+            <option value="09">September 2024</option>
+            <option value="10">Oktober 2024</option>
+            <option value="11">November 2024</option>
+            <option value="12">Desember 2024</option>
+          </select>
+        </div>
+
+        <div class="fgroup">
+          <label>Rentang Tanggal (UTC)</label>
+          <div class="row2">
+            <input type="date" id="d-from" value="2024-01-01" min="2024-01-01" max="2024-12-31" aria-label="Tanggal mulai" />
+            <span>–</span>
+            <input type="date" id="d-to" value="2024-12-31" min="2024-01-01" max="2024-12-31" aria-label="Tanggal akhir" />
+          </div>
+        </div>
+
+        <div class="fgroup">
+          <div class="kab-filter-head">
+            <label>Kabupaten / Kota <span id="kab-sel-count" class="chart-note">(Semua)</span></label>
+            <button type="button" id="btn-kab-clear" class="kab-clear-btn" style="display:none">Reset</button>
+          </div>
+          <div id="kab-list" class="kab-checklist" role="group" aria-label="Filter Kabupaten/Kota"></div>
+        </div>
+
+        <div class="fgroup">
+          <label for="sat-sel">Satelit</label>
+          <select class="fsel" id="sat-sel">
+            <option value="">Semua satelit</option>
+            <option value="S">S-NPP (Suomi NPP)</option>
+            <option value="N">NOAA-20 (JPSS-1)</option>
+          </select>
+        </div>
+
+        <div class="fgroup">
+          <label for="jenis-sel">Jenis Sumber Panas (NASA)</label>
+          <select class="fsel" id="jenis-sel">
+            <option value="">Semua jenis sumber</option>
+            <option value="0">0 – Dugaan kebakaran vegetasi</option>
+            <option value="2">2 – Sumber panas darat statis lain</option>
+            <option value="3">3 – Deteksi di atas perairan</option>
+          </select>
+        </div>
+
+        <div class="fgroup">
+          <label>Rentang FRP (MW)</label>
+          <div class="row2">
+            <input type="number" class="finput" id="frp-min" value="0" min="0" max="300" step="0.5" placeholder="Min" aria-label="FRP Minimum" />
+            <span>–</span>
+            <input type="number" class="finput" id="frp-max" value="" min="0" max="300" step="0.5" placeholder="Maks" aria-label="FRP Maksimum" />
+          </div>
+        </div>
+
+        <div class="filter-actions">
+          <button class="btn-pri" onclick="applyFilters(true)">Terapkan Filter</button>
+          <button class="btn-sec" onclick="resetFilters()">Reset Semua Filter</button>
+        </div>
+        <div class="filter-result" id="filter-result"></div>
+      </div>
+
+      <!-- Tab: Ringkasan -->
+      <div class="tab-pane" id="tab-rekap">
+        <div class="kpi-mini-grid">
+          <div class="kpi-mini">
+            <div class="kpi-mini-val" id="rk-total">0</div>
+            <div class="kpi-mini-lbl">Total Deteksi</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="kpi-mini-val" id="rk-frp-avg">0</div>
+            <div class="kpi-mini-lbl">Rata-rata FRP (MW)</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="kpi-mini-val" id="rk-top-kab">—</div>
+            <div class="kpi-mini-lbl">Kab/Kota Tertinggi</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="kpi-mini-val" id="rk-top-mon">—</div>
+            <div class="kpi-mini-lbl">Bulan Puncak (UTC)</div>
+          </div>
+        </div>
+
+        <button class="btn-sec" style="margin-bottom:12px" onclick="switchMainView('stats')">
+          Buka Dashboard Statistik Lengkap →
+        </button>
+
+        <div class="sect">Tren Bulanan (Tanggal UTC)</div>
+        <div class="mon-chart" id="rk-month"></div>
+
+        <div class="sect" style="margin-top:16px">Peringkat Kabupaten/Kota</div>
+        <div id="rk-kab"></div>
+      </div>
+
+      <!-- Tab: Detail Fitur -->
+      <div class="tab-pane" id="tab-feature">
+        <div id="feat-content">
+          <div class="feat-empty">
+            <div class="eicon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+            Klik salah satu titik panas pada peta atau baris pada tabel atribut untuk melihat detail informasi lengkap.
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Map Viewport ── -->
+    <main id="map-container">
+      <!-- Floating Search Bar -->
+      <div id="search-wrap" role="search">
+        <input type="text" id="search-input" placeholder="Cari kab/kota Jambi atau lokasi…" autocomplete="off" aria-label="Cari kabupaten/kota atau lokasi" />
+        <button class="sbtn" onclick="doSearch()" title="Cari" aria-label="Cari lokasi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
+        <div id="search-results"></div>
+      </div>
+
+      <!-- Right Map Tools -->
+      <div id="map-tools" aria-label="Alat peta">
+        <div class="tool-group">
+          <button class="tbtn" onclick="map.zoomIn()" title="Perbesar" aria-label="Perbesar peta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button class="tbtn" onclick="map.zoomOut()" title="Perkecil" aria-label="Perkecil peta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button class="tbtn" id="btn-fullscreen" onclick="toggleFullscreen()" title="Layar penuh (Fullscreen)" aria-label="Layar penuh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+        </div>
+
+        <div class="tool-group">
+          <button class="tbtn" onclick="resetView()" title="Tampilan awal Provinsi Jambi" aria-label="Tampilan awal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </button>
+          <button class="tbtn" onclick="locateMe()" title="Lokasi saya" aria-label="Lokasi saya">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+          </button>
+        </div>
+
+        <div class="tool-group">
+          <button class="tbtn" id="btn-buffer" onclick="toggleBuffer()" title="Analisis radius buffer" aria-label="Analisis buffer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="2"/></svg>
+          </button>
+          <button class="tbtn" id="btn-measure" onclick="toggleMeasure()" title="Ukur jarak &amp; luas" aria-label="Ukur jarak dan luas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
+          </button>
+          <button class="tbtn" onclick="clearExtras()" title="Hapus gambar/pengukuran" aria-label="Hapus gambar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
+
+        <div class="tool-group">
+          <button class="tbtn" id="btn-timeline-toggle" onclick="toggleTimelineBar()" title="Timeline animasi persebaran" aria-label="Timeline animasi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Buffer Tool Panel -->
+      <div id="buffer-panel" class="float-tool-panel">
+        <span class="ftp-title">Radius Buffer:</span>
+        <input type="number" id="buf-radius" value="10" min="0.5" max="200" step="0.5" />
+        <span>km</span>
+        <span class="ftp-hint">Klik peta untuk menempatkan</span>
+      </div>
+
+      <!-- Measure Tool Panel -->
+      <div id="measure-panel" class="float-tool-panel">
+        <div class="m-mode-btns">
+          <button class="m-mode active" data-mmode="distance" onclick="setMeasureMode('distance')">Jarak</button>
+          <button class="m-mode" data-mmode="area" onclick="setMeasureMode('area')">Luas</button>
+        </div>
+        <span class="ftp-hint" id="measure-hint">Klik peta untuk menambah titik</span>
+        <span class="m-readout" id="measure-readout">0 km</span>
+        <button class="m-finish" onclick="finishMeasure()">Selesai</button>
+      </div>
+
+      <!-- North Arrow -->
+      <div id="north-arrow" title="Arah Utara" aria-label="Arah Utara">
+        <svg viewBox="0 0 40 48" width="28" height="34">
+          <text x="20" y="11" text-anchor="middle" font-size="10" font-weight="800" fill="currentColor">U</text>
+          <polygon points="20,14 29,42 20,36" fill="currentColor" opacity="0.35"/>
+          <polygon points="20,14 11,42 20,36" fill="#dc2626"/>
+        </svg>
+      </div>
+
+      <!-- Dynamic Legend -->
+      <div id="map-legend" class="map-legend">
+        <div class="legend-head" onclick="toggleLegend()">
+          <span>Legenda</span>
+          <svg id="legend-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="legend-body" id="legend-body"></div>
+      </div>
+
+      <!-- Leaflet Map -->
+      <div id="map"></div>
+
+      <!-- Timeline Animation Bar -->
+      <div id="timeline-bar" class="timeline-bar" style="display:none">
+        <div class="tl-controls">
+          <button class="tl-btn" id="tl-play" onclick="tlTogglePlay()" title="Putar / Jeda">
+            <svg id="tl-icon-play" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <svg id="tl-icon-pause" style="display:none" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          </button>
+          <button class="tl-btn" onclick="tlReset()" title="Ulang dari awal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          </button>
+          <select id="tl-speed" class="tl-select" title="Kecepatan animasi">
+            <option value="400">0.5x</option>
+            <option value="200" selected>1x</option>
+            <option value="100">2x</option>
+            <option value="40">4x</option>
+          </select>
+          <select id="tl-mode" class="tl-select" title="Mode tampilan">
+            <option value="cumulative">Kumulatif</option>
+            <option value="daily">Harian</option>
+          </select>
+        </div>
+        <div class="tl-slider-wrap">
+          <input type="range" id="tl-slider" min="0" max="365" value="0" aria-label="Garis waktu harian 2024" />
+          <div class="tl-info">
+            <span id="tl-date">2024-01-01</span>
+            <span id="tl-count">0 titik</span>
+          </div>
+        </div>
+        <button class="tl-close" onclick="toggleTimelineBar(false)" title="Tutup timeline">✕</button>
+      </div>
+
+      <!-- Coordinate & Status Bar -->
+      <div id="coord-bar">
+        <span>Lintang: <span class="cv" id="c-lat">—</span></span>
+        <span>Bujur: <span class="cv" id="c-lng">—</span></span>
+        <span>Zoom: <span class="cv" id="c-zoom">8</span></span>
+        <span class="sep">|</span>
+        <span id="c-status">Siap</span>
+      </div>
+    </main>
+
+    <!-- ── Statistics Dashboard View (Overlay on main area) ── -->
+    <section id="stats-view" class="stats-view" aria-label="Dashboard Statistik Interaktif" style="display:none">
+      <div class="stats-container">
+        <div class="stats-header">
+          <div>
+            <h2>Dashboard Statistik Hotspot Jambi 2024</h2>
+            <p id="stats-subtitle">Dihitung dinamis berdasarkan 5.146 deteksi hotspot pada filter aktif.</p>
+          </div>
+          <div class="stats-actions">
+            <button class="btn-outline" onclick="switchMainView('map')">← Kembali ke Peta</button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-card-label">Total Deteksi Hotspot</div>
+            <div class="kpi-card-value" id="st-total">0</div>
+            <div class="kpi-card-sub" id="st-total-sub">dari 5.146 total dataset</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-card-label">Confidence Tinggi / Nominal / Rendah</div>
+            <div class="kpi-card-value kpi-conf-row">
+              <span class="c-high" id="st-conf-h">0</span> /
+              <span class="c-nom" id="st-conf-n">0</span> /
+              <span class="c-low" id="st-conf-l">0</span>
+            </div>
+            <div class="kpi-card-sub" id="st-conf-sub">Distribusi keyakinan deteksi</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-card-label">Kabupaten/Kota Tertinggi</div>
+            <div class="kpi-card-value sm" id="st-top-kab">—</div>
+            <div class="kpi-card-sub" id="st-top-kab-sub">0 deteksi</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-card-label">Bulan Tertinggi (UTC)</div>
+            <div class="kpi-card-value sm" id="st-top-mon">—</div>
+            <div class="kpi-card-sub" id="st-top-mon-sub">0 deteksi</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-card-label">Analisis FRP (MW)</div>
+            <div class="kpi-card-value sm" id="st-frp-avg">0 MW</div>
+            <div class="kpi-card-sub" id="st-frp-minmax">Min: 0 · Maks: 0 · Total: 0 MW</div>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="charts-grid">
+          <div class="chart-card span-2">
+            <div class="chart-head">
+              <h3>Tren Hotspot Bulanan &amp; Harian (UTC)</h3>
+              <div class="chart-toggle">
+                <button class="ct-btn active" data-trend="monthly" onclick="setTrendMode('monthly')">Bulanan</button>
+                <button class="ct-btn" data-trend="daily" onclick="setTrendMode('daily')">Harian</button>
+              </div>
+            </div>
+            <div class="chart-box"><canvas id="chart-trend"></canvas></div>
+          </div>
+
+          <div class="chart-card span-2">
+            <div class="chart-head">
+              <h3>Perbandingan Kabupaten/Kota</h3>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="chart-note" id="chart-kab-note">Klik batang untuk filter wilayah</span>
+                <button type="button" id="btn-reset-kab-filter" class="ct-btn active" style="display:none" title="Batalkan filter wilayah">✕ Batal Filter</button>
+              </div>
+            </div>
+            <div class="chart-box"><canvas id="chart-kab"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head"><h3>Distribusi Tingkat Confidence</h3></div>
+            <div class="chart-box sm"><canvas id="chart-conf"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head"><h3>Distribusi Satelit</h3></div>
+            <div class="chart-box sm"><canvas id="chart-sat"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head"><h3>Distribusi Jenis Sumber Panas</h3></div>
+            <div class="chart-box sm"><canvas id="chart-jenis"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head"><h3>Distribusi Fire Radiative Power (FRP)</h3></div>
+            <div class="chart-box sm"><canvas id="chart-frp"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Density Table -->
+        <div class="chart-card" style="margin-top:16px">
+          <div class="chart-head">
+            <h3>Kepadatan Hotspot per 100 km² per Kabupaten/Kota</h3>
+            <span class="chart-note">Luas wilayah berdasarkan poligon geoBoundaries (EPSG:6933)</span>
+          </div>
+          <div class="density-table-wrap">
+            <table class="density-table">
+              <thead>
+                <tr>
+                  <th>Kabupaten / Kota</th>
+                  <th>Luas Wilayah (km²)</th>
+                  <th>Jumlah Hotspot</th>
+                  <th>Kepadatan (/100 km²)</th>
+                  <th>Rata-rata FRP (MW)</th>
+                </tr>
+              </thead>
+              <tbody id="density-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ── Attribute Table Panel ── -->
+  <section id="table-panel" aria-label="Tabel Atribut Titik Panas">
+    <div id="tbl-header" onclick="toggleTable()">
+      <span class="ttitle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+        Tabel Atribut
+      </span>
+      <span class="trec" id="tbl-rec">(5.146 rekaman)</span>
+      <div class="tctrls" onclick="event.stopPropagation()">
+        <input type="text" id="tbl-search" class="tbl-search" placeholder="Cari di tabel (ID, kab/kota, tanggal)…" aria-label="Cari di tabel" />
+        <button onclick="exportCSV()" title="Ekspor CSV">CSV</button>
+        <button onclick="clearSel()" title="Bersihkan pilihan">Bersihkan</button>
+      </div>
+      <span id="tbl-toggle" aria-label="Tampilkan/sembunyikan tabel">▼</span>
+    </div>
+    <div id="tbl-body">
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="sortBy('id')">ID <span class="si">⇅</span></th>
+              <th onclick="sortBy('kab')">Kab/Kota <span class="si">⇅</span></th>
+              <th onclick="sortBy('tglUtc')">Tanggal UTC <span class="si">⇅</span></th>
+              <th onclick="sortBy('jamUtc')">Jam UTC <span class="si">⇅</span></th>
+              <th onclick="sortBy('wib')">Waktu WIB <span class="si">⇅</span></th>
+              <th onclick="sortBy('sat')">Satelit <span class="si">⇅</span></th>
+              <th onclick="sortBy('conf')">Keyakinan <span class="si">⇅</span></th>
+              <th onclick="sortBy('frp')">FRP (MW) <span class="si">⇅</span></th>
+              <th onclick="sortBy('jenis')">Jenis Sumber <span class="si">⇅</span></th>
+            </tr>
+          </thead>
+          <tbody id="tbl-rows"></tbody>
+        </table>
+      </div>
+      <div class="tbl-footer">
+        <div class="tbl-note" id="tbl-note"></div>
+        <div class="tbl-pagination" id="tbl-pagination">
+          <button onclick="changePage(-1)" id="pg-prev">‹ Sebelumnya</button>
+          <span id="pg-info">Hal 1 / 1</span>
+          <button onclick="changePage(1)" id="pg-next">Berikutnya ›</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Scientific Information & Metadata Modal ── -->
+  <div id="meta-modal" role="dialog" aria-modal="true" aria-labelledby="meta-title" onclick="if(event.target===this)closeMeta()">
+    <div class="meta-box">
+      <div class="meta-head">
+        <h2 id="meta-title">Informasi Ilmiah &amp; Metadata</h2>
+        <button class="meta-x" onclick="closeMeta()" aria-label="Tutup">✕</button>
+      </div>
+      <div class="meta-body">
+        <div class="meta-banner">
+          <b>Catatan Penting:</b> Website ini menyajikan data historis periode <b>1 Januari – 31 Desember 2024</b> (bukan pemantauan real-time). Jumlah deteksi hotspot <b>tidak sama</b> dengan jumlah kejadian kebakaran maupun luas area terbakar.
+        </div>
+
+        <h3>1. Latar Belakang &amp; Tujuan Pengembangan</h3>
+        <p>Provinsi Jambi memiliki wilayah gambut dan vegetasi tropis yang rentan terhadap kebakaran hutan dan lahan (karhutla). <b>Jambi Hotspot Explorer 2024</b> dikembangkan sebagai sistem informasi geografis berbasis web (WebGIS) untuk memvisualisasikan, menganalisis, dan mengeksplorasi distribusi spasial maupun temporal titik panas (hotspot) sepanjang tahun 2024 secara interaktif dan transparan.</p>
+
+        <h3>2. Sumber Dataset &amp; Periode Pengamatan</h3>
+        <ul>
+          <li><b>Titik Panas (Hotspot):</b> NASA FIRMS (Fire Information for Resource Management System), sensor <b>VIIRS 375 m</b> pada satelit <b>S-NPP</b> dan <b>NOAA-20</b>. Arsip tahunan standar versi 2 (Collection 2), bukan data Near Real-Time (NRT). Periode pengamatan: <b>1 Januari – 31 Desember 2024</b> (5.146 deteksi di Provinsi Jambi).</li>
+          <li><b>Batas Administrasi:</b> geoBoundaries gbOpen Indonesia ADM2 (keadaan tahun 2020; sumber asli BPS, WFP, OCHA ROAP melalui HDX), mencakup 9 kabupaten dan 2 kota (total 11 wilayah) dengan lisensi CC BY 3.0 IGO.</li>
+          <li><b>Kutipan Batas Wilayah:</b> Runfola, D. et al. (2020). geoBoundaries: A global database of political administrative boundaries. PLoS ONE 15(4): e0231866. <a href="https://doi.org/10.1371/journal.pone.0231866" target="_blank" rel="noopener">doi.org/10.1371/journal.pone.0231866</a></li>
+        </ul>
+        <p class="meta-ack">We acknowledge the use of data and/or imagery from NASA’s Fire Information for Resource Management System (FIRMS) (<a href="https://earthdata.nasa.gov/firms" target="_blank" rel="noopener">earthdata.nasa.gov/firms</a>), part of NASA’s Land, Atmosphere Near real-time Capability for Earth observations (LANCE) (<a href="https://earthdata.nasa.gov/lance" target="_blank" rel="noopener">earthdata.nasa.gov/lance</a>) and NASA’s Earth Science Data and Information System (ESDIS).</p>
+
+        <h3>3. Metodologi Pengolahan Data</h3>
+        <p>Seluruh titik dari arsip NASA FIRMS Indonesia tahun 2024 diseleksi menggunakan operasi spasial (<i>point-in-polygon</i>) terhadap gabungan poligon batas kabupaten/kota Provinsi Jambi dalam sistem koordinat WGS 1984. Tidak ada titik yang dihapus atau digabungkan. Luas wilayah kabupaten/kota dihitung menggunakan proyeksi setara luas <b>EPSG:6933</b> sehingga dapat sedikit berbeda dari angka luas administratif resmi BPS. Konversi waktu UTC ke WIB (UTC+7) dilakukan secara penuh termasuk perpindahan tanggal kalender ketika jam UTC ≥ 17:00.</p>
+
+        <h3>4. Definisi Ilmiah</h3>
+        <table class="meta-tbl">
+          <tr><td>Hotspot</td><td>Titik panas (anomali termal permukaan) yang terdeteksi oleh sensor inframerah satelit pada resolusi piksel ~375 m. Hotspot mengindikasikan suhu permukaan tinggi, belum tentu kebakaran lahan.</td></tr>
+          <tr><td>Tingkat Confidence</td><td>Tingkat keyakinan algoritma NASA bahwa deteksi merupakan anomali termal nyata: <b>Tinggi</b> (High), <b>Nominal</b>, atau <b>Rendah</b> (Low). Bukan ukuran tingkat keparahan atau luas kebakaran.</td></tr>
+          <tr><td>Fire Radiative Power (FRP)</td><td>Laju energi panas radiatif yang dipancarkan oleh sumber panas dalam satuan <b>Megawatt (MW)</b>. Nilai FRP yang lebih tinggi umumnya berkorelasi dengan intensitas pembakaran yang lebih kuat.</td></tr>
+          <tr><td>Jenis Sumber Panas</td><td>Klasifikasi dugaan asal panas menurut NASA: <b>0</b> (dugaan kebakaran vegetasi), <b>2</b> (sumber panas darat statis lain, seperti fasilitas industri/migas/suar), <b>3</b> (deteksi di atas perairan).</td></tr>
+        </table>
+
+        <h3>5. Perbedaan Hotspot dan Kejadian Kebakaran</h3>
+        <p>Satu kejadian kebakaran besar dapat menghasilkan banyak titik hotspot karena mencakup beberapa piksel 375 m atau terdeteksi berulang kali oleh satelit S-NPP dan NOAA-20 pada hari yang sama. Sebaliknya, hotspot juga dapat berasal dari sumber panas non-kebakaran (jenis 2 seperti flare industri atau atap logam panas). Oleh karena itu, jumlah deteksi hotspot <b>tidak boleh disamakan</b> dengan jumlah kejadian kebakaran maupun luas area terbakar.</p>
+
+        <h3>6. Keterbatasan Data Satelit</h3>
+        <ul>
+          <li>Satelit tidak dapat mendeteksi hotspot yang tertutup awan tebal atau kanopi/asap sangat pekat.</li>
+          <li>Setiap satelit hanya melintasi wilayah Jambi sekitar dua kali sehari (sekitar pukul 13.30 dan 01.30 waktu setempat).</li>
+          <li>Lintasan malam hari (sekitar 01.30 WIB) tercatat pada tanggal UTC hari sebelumnya.</li>
+          <li>Terdapat kekosongan data akibat gangguan instrumen/satelit pada arsip 2024: S-NPP (30 Mei–3 Jun, 10–15 Jul, 24–28 Jul, 26 Sep, 3–5 Nov 2024) dan NOAA-20 (4–5 Feb 2024).</li>
+          <li>Akurasi posisi S-NPP pada 25–29 Mei 2024 memiliki catatan potensi galat lokasi > 1 km dari penyedia data.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" crossorigin=""></script>
+
+  <!-- Original Datasets (Unmodified) -->
+  <script src="data/batas.js"></script>
+  <script src="data/titik.js"></script>
+
+  <!-- Modular Application Scripts -->
+  <script src="js/utils.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
